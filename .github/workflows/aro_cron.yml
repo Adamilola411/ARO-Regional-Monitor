@@ -1,0 +1,26 @@
+name: ARO Precise Regional Tracker
+on:
+  schedule:
+    # Runs at 7, 17, 27, 37, 47, and 57 minutes past every hour
+    - cron: '7,17,27,37,47,57 * * * *'
+  workflow_dispatch: # Allows you to trigger it manually for testing
+
+jobs:
+  check-nodes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Execute Monitor Script
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: node monitor.js
