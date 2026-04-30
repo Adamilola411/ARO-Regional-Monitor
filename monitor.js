@@ -1,48 +1,51 @@
 const axios = require('axios');
 
 const DISCORD_WEBHOOK = process.env.DISCORD_WEBHOOK;
-// Note: This URL represents the public ARO Explorer data endpoint
+const ARO_AUTH_TOKEN = process.env.ARO_AUTH_TOKEN; 
 const ARO_API_URL = "https://api.aro.network/v1/explorer/stats"; 
 
-async function fetchAndNotify() {
+async function fetchAroData() {
     try {
-        // Fetch global node data
-        const response = await axios.get(ARO_API_URL);
+        console.log("Initiating request with Bearer Token...");
+
+        const response = await axios.get(ARO_API_URL, {
+            headers: {
+                'Authorization': `Bearer ${ARO_AUTH_TOKEN}`,
+                'Accept': 'application/json',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+            },
+            timeout: 10000
+        });
+
         const data = response.data;
-
-        // Extracting regional distribution (S2 Data Structure)
+        const totalNodes = data.total_active_nodes || "Updating...";
         const regions = data.regional_distribution || {};
-        const totalNodes = data.total_active_nodes || "N/A";
 
-        let regionText = "";
-        for (const [country, count] of Object.entries(regions)) {
-            regionText += `🚩 **${country}**: ${count.toLocaleString()} nodes\n`;
+        let regionList = "";
+        for (const [name, count] of Object.entries(regions)) {
+            regionList += `🚩 **${name}**: ${count.toLocaleString()} nodes\n`;
         }
 
-        const payload = {
-            username: "ARO Regional Bot",
-            embeds: [{
-                title: "🌍 ARO Network | Global Distribution Update",
-                color: 2127088, // ARO Blue
-                description: `Current Total Nodes: **${totalNodes.toLocaleString()}**`,
-                fields: [
-                    {
-                        name: "📍 Active Regions",
-                        value: regionText || "No regional data available at this moment."
-                    }
-                ],
-                footer: { text: "Update Schedule: 7, 17, 27, 37, 47, 57 past the hour" },
-                timestamp: new Date()
-            }]
+        const embed = {
+            title: "🌍 ARO Network | Live Node Stats",
+            color: 2127088,
+            description: `Total Active Nodes: **${totalNodes.toLocaleString()}**`,
+            fields: [{ name: "📍 Regional Distribution", value: regionList || "Data pending..." }],
+            footer: { text: "Authorized via Node Token | Next sync in 10m" },
+            timestamp: new Date()
         };
 
-        await axios.post(DISCORD_WEBHOOK, payload);
-        console.log("Notification sent successfully.");
+        await axios.post(DISCORD_WEBHOOK, { embeds: [embed] });
+        console.log("Success: Discord notified.");
+
     } catch (error) {
-        console.error("Error fetching ARO data:", error.message);
-        // Optional: Notify Discord of the error
-        await axios.post(DISCORD_WEBHOOK, { content: "⚠️ **ARO Monitor Error:** Unable to reach Explorer API." });
+        console.error("Fetch failed:", error.message);
+        
+        // Error notification to Discord
+        await axios.post(DISCORD_WEBHOOK, { 
+            content: `⚠️ **Monitor Alert:** API access failed. Your token may have expired. (Error: ${error.message})` 
+        });
     }
 }
 
-fetchAndNotify();
+fetchAroData();
